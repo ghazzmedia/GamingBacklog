@@ -1,0 +1,1310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BACKLOG.EXE</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Bebas+Neue&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #080c10;
+    --surface: #0d1520;
+    --surface2: #111c2a;
+    --border: #1e3050;
+    --accent: #00e5ff;
+    --accent2: #ff6b35;
+    --accent3: #a8ff3e;
+    --text: #c8d8e8;
+    --text-dim: #5a7a9a;
+    --completed: #a8ff3e;
+    --incomplete: #ff6b35;
+    --playing: #00e5ff;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Scanline overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,229,255,0.015) 2px, rgba(0,229,255,0.015) 4px);
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  /* Header */
+  header {
+    padding: 32px 40px 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: flex-end;
+    gap: 40px;
+    flex-wrap: wrap;
+    position: relative;
+    background: linear-gradient(180deg, rgba(0,229,255,0.04) 0%, transparent 100%);
+  }
+
+  .logo {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 56px;
+    letter-spacing: 4px;
+    color: #fff;
+    text-shadow: 0 0 30px rgba(0,229,255,0.4), 0 0 60px rgba(0,229,255,0.15);
+    line-height: 1;
+  }
+
+  .logo span { color: var(--accent); }
+
+  .header-stats {
+    display: flex;
+    gap: 28px;
+    padding-bottom: 6px;
+    flex-wrap: wrap;
+  }
+
+  .stat-chip {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .stat-chip .val {
+    font-family: 'Space Mono', monospace;
+    font-size: 22px;
+    font-weight: 700;
+    color: #fff;
+  }
+
+  .stat-chip .val.green { color: var(--completed); }
+  .stat-chip .val.orange { color: var(--incomplete); }
+  .stat-chip .val.cyan { color: var(--accent); }
+
+  .stat-chip .lbl {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: var(--text-dim);
+  }
+
+  /* Controls */
+  .controls {
+    padding: 20px 40px;
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    flex-wrap: wrap;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .search-wrap {
+    position: relative;
+    flex: 1;
+    min-width: 200px;
+    max-width: 340px;
+  }
+
+  .search-wrap input {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 9px 14px 9px 38px;
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .search-wrap input:focus { border-color: var(--accent); }
+
+  .search-wrap svg {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--text-dim);
+    pointer-events: none;
+  }
+
+  .filter-btn {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    padding: 9px 16px;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    cursor: pointer;
+    transition: all 0.15s;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    white-space: nowrap;
+  }
+
+  .filter-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .filter-btn.active { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 700; }
+
+  .year-select, .platform-select {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 9px 14px;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    outline: none;
+    cursor: pointer;
+  }
+
+  /* Tabs */
+  .tabs {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  .tab {
+    padding: 12px 28px;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    color: var(--text-dim);
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+
+  .tab:hover { color: var(--text); }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  /* Main content */
+  main { padding: 28px 40px 60px; }
+
+  /* Section headers */
+  .section-header {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 14px;
+    letter-spacing: 6px;
+    color: var(--text-dim);
+    margin-bottom: 12px;
+    margin-top: 36px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .section-header::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* Grid of game cards */
+  .games-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 12px;
+  }
+
+  /* List view */
+  .games-list { display: flex; flex-direction: column; gap: 4px; }
+
+  /* Game Card */
+  .game-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 16px 18px;
+    position: relative;
+    cursor: pointer;
+    transition: all 0.2s;
+    overflow: hidden;
+  }
+
+  .game-card::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    background: var(--accent);
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+
+  .game-card.completed::before { background: var(--completed); opacity: 1; }
+  .game-card.incomplete::before { background: var(--incomplete); opacity: 0.6; }
+
+  .game-card:hover {
+    border-color: var(--accent);
+    background: var(--surface2);
+    transform: translateY(-1px);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+  }
+
+  .game-card:hover::before { opacity: 1; }
+
+  .card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 10px;
+  }
+
+  .game-title {
+    font-size: 14px;
+    font-weight: 500;
+    color: #fff;
+    line-height: 1.3;
+  }
+
+  .status-badge {
+    font-family: 'Space Mono', monospace;
+    font-size: 9px;
+    padding: 3px 8px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .status-badge.done { background: rgba(168,255,62,0.15); color: var(--completed); border: 1px solid rgba(168,255,62,0.3); }
+  .status-badge.playing { background: rgba(0,229,255,0.1); color: var(--accent); border: 1px solid rgba(0,229,255,0.3); }
+  .status-badge.backlog { background: rgba(255,107,53,0.1); color: var(--incomplete); border: 1px solid rgba(255,107,53,0.3); }
+
+  .card-meta {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+  }
+
+  .meta-tag {
+    font-family: 'Space Mono', monospace;
+    font-size: 9px;
+    padding: 2px 8px;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+
+  .meta-tag.platform { color: var(--accent); border-color: rgba(0,229,255,0.2); background: rgba(0,229,255,0.05); }
+
+  .card-detail {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
+  }
+
+  .card-time {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--text-dim);
+  }
+
+  .card-time span { color: var(--accent3); }
+
+  .card-conclusion {
+    font-family: 'Space Mono', monospace;
+    font-size: 9px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+  }
+
+  /* List row */
+  .game-row {
+    display: grid;
+    grid-template-columns: 3px 1fr 100px 100px 90px 90px 1fr;
+    align-items: center;
+    gap: 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    transition: all 0.15s;
+    cursor: pointer;
+    min-height: 44px;
+  }
+
+  .game-row:hover { border-color: rgba(0,229,255,0.4); background: var(--surface2); }
+
+  .row-accent { height: 100%; }
+  .row-accent.done { background: var(--completed); }
+  .row-accent.playing { background: var(--accent); }
+  .row-accent.backlog { background: rgba(255,107,53,0.4); }
+
+  .row-title { padding: 10px 14px; font-size: 13px; color: #fff; }
+  .row-platform { padding: 10px 8px; font-family: 'Space Mono', monospace; font-size: 10px; color: var(--accent); }
+  .row-status { padding: 10px 8px; }
+  .row-time { padding: 10px 8px; font-family: 'Space Mono', monospace; font-size: 10px; color: var(--accent3); }
+  .row-dates { padding: 10px 8px; font-family: 'Space Mono', monospace; font-size: 10px; color: var(--text-dim); }
+  .row-notes { padding: 10px 14px; font-size: 11px; color: var(--text-dim); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+  /* List header */
+  .list-header {
+    display: grid;
+    grid-template-columns: 3px 1fr 100px 100px 90px 90px 1fr;
+    gap: 0;
+    padding: 8px 0;
+    margin-bottom: 4px;
+  }
+
+  .list-header span {
+    padding: 0 8px;
+    font-family: 'Space Mono', monospace;
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: var(--text-dim);
+  }
+
+  .list-header span:first-child { padding: 0; }
+  .list-header span:nth-child(2) { padding-left: 14px; }
+  .list-header span:last-child { padding-left: 14px; }
+
+  /* Backlog specific cards */
+  .backlog-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 16px 18px;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .backlog-card::after {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent2), transparent);
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  .backlog-card:hover { border-color: rgba(255,107,53,0.4); background: var(--surface2); }
+  .backlog-card:hover::after { opacity: 1; }
+
+  .backlog-year {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 11px;
+    letter-spacing: 3px;
+    color: var(--accent2);
+    margin-bottom: 4px;
+  }
+
+  .backlog-title {
+    font-size: 14px;
+    font-weight: 500;
+    color: #fff;
+    margin-bottom: 10px;
+  }
+
+  .backlog-meta {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .access-badge {
+    font-family: 'Space Mono', monospace;
+    font-size: 9px;
+    padding: 2px 8px;
+    text-transform: uppercase;
+  }
+
+  .access-badge.have { background: rgba(168,255,62,0.1); color: var(--completed); border: 1px solid rgba(168,255,62,0.25); }
+  .access-badge.need { background: rgba(255,107,53,0.1); color: var(--incomplete); border: 1px solid rgba(255,107,53,0.25); }
+
+  .release-date {
+    font-family: 'Space Mono', monospace;
+    font-size: 9px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+  }
+
+  /* Modal */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.85);
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+  }
+
+  .modal-overlay.open { opacity: 1; pointer-events: all; }
+
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    max-width: 600px;
+    width: 100%;
+    max-height: 90vh;
+    overflow-y: auto;
+    position: relative;
+    transform: translateY(20px);
+    transition: transform 0.2s;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.6), 0 0 0 1px rgba(0,229,255,0.1);
+  }
+
+  .modal-overlay.open .modal { transform: translateY(0); }
+
+  .modal-header {
+    padding: 24px 28px 16px;
+    border-bottom: 1px solid var(--border);
+    background: linear-gradient(135deg, rgba(0,229,255,0.05) 0%, transparent 60%);
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+  }
+
+  .modal-title {
+    font-size: 20px;
+    font-weight: 500;
+    color: #fff;
+    line-height: 1.3;
+  }
+
+  .modal-close {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    width: 32px;
+    height: 32px;
+    cursor: pointer;
+    font-size: 16px;
+    flex-shrink: 0;
+    transition: all 0.15s;
+  }
+
+  .modal-close:hover { border-color: var(--accent); color: var(--accent); }
+
+  .modal-body { padding: 24px 28px; }
+
+  .modal-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+
+  .modal-field label {
+    display: block;
+    font-family: 'Space Mono', monospace;
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: var(--text-dim);
+    margin-bottom: 6px;
+  }
+
+  .modal-field input,
+  .modal-field select,
+  .modal-field textarea {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 9px 12px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    outline: none;
+    transition: border-color 0.2s;
+    resize: vertical;
+  }
+
+  .modal-field input:focus,
+  .modal-field select:focus,
+  .modal-field textarea:focus { border-color: var(--accent); }
+
+  .modal-field.full { grid-column: 1/-1; }
+
+  .modal-actions {
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+  }
+
+  .btn {
+    padding: 10px 24px;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    cursor: pointer;
+    border: none;
+    transition: all 0.15s;
+  }
+
+  .btn-primary { background: var(--accent); color: var(--bg); font-weight: 700; }
+  .btn-primary:hover { background: #fff; }
+  .btn-danger { background: rgba(255,107,53,0.2); color: var(--incomplete); border: 1px solid rgba(255,107,53,0.4); }
+  .btn-danger:hover { background: var(--incomplete); color: #fff; }
+  .btn-ghost { background: transparent; color: var(--text-dim); border: 1px solid var(--border); }
+  .btn-ghost:hover { border-color: var(--text-dim); color: var(--text); }
+
+  /* Add game FAB */
+  .fab {
+    position: fixed;
+    bottom: 32px;
+    right: 32px;
+    background: var(--accent);
+    color: var(--bg);
+    border: none;
+    width: 52px;
+    height: 52px;
+    font-size: 24px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 20px rgba(0,229,255,0.4);
+    transition: all 0.2s;
+    z-index: 500;
+    font-weight: 700;
+  }
+
+  .fab:hover { transform: scale(1.08); box-shadow: 0 6px 30px rgba(0,229,255,0.6); }
+
+  /* View toggle */
+  .view-toggle {
+    display: flex;
+    border: 1px solid var(--border);
+    overflow: hidden;
+    margin-left: auto;
+  }
+
+  .view-btn {
+    background: var(--bg);
+    border: none;
+    color: var(--text-dim);
+    padding: 9px 14px;
+    cursor: pointer;
+    font-size: 14px;
+    transition: all 0.15s;
+  }
+
+  .view-btn.active { background: var(--surface2); color: var(--accent); }
+
+  /* Empty state */
+  .empty {
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--text-dim);
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); }
+  ::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+
+  /* Responsive */
+  @media (max-width: 768px) {
+    header { padding: 20px; }
+    .controls { padding: 12px 20px; }
+    main { padding: 20px; }
+    .logo { font-size: 40px; }
+    .modal-grid { grid-template-columns: 1fr; }
+    .game-row { grid-template-columns: 3px 1fr 80px 80px; }
+    .row-time, .row-dates, .row-notes { display: none; }
+    .list-header { grid-template-columns: 3px 1fr 80px 80px; }
+    .list-header span:nth-child(n+6) { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">BACK<span>LOG</span>.EXE</div>
+  <div class="header-stats" id="headerStats"></div>
+</header>
+
+<div class="tabs">
+  <div class="tab active" data-tab="played">PLAYED</div>
+  <div class="tab" data-tab="wishlist">WISHLIST</div>
+</div>
+
+<div class="controls">
+  <div class="search-wrap">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+    <input type="text" id="searchInput" placeholder="search games...">
+  </div>
+
+  <button class="filter-btn active" data-filter="all">ALL</button>
+  <button class="filter-btn" data-filter="completed">DONE</button>
+  <button class="filter-btn" data-filter="incomplete">BACKLOG</button>
+
+  <select class="year-select" id="yearSelect">
+    <option value="">ALL YEARS</option>
+  </select>
+
+  <select class="platform-select" id="platformSelect">
+    <option value="">ALL PLATFORMS</option>
+  </select>
+
+  <div class="view-toggle">
+    <button class="view-btn active" id="gridBtn" title="Grid">⊞</button>
+    <button class="view-btn" id="listBtn" title="List">☰</button>
+  </div>
+</div>
+
+<main id="mainContent"></main>
+
+<!-- Modal -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="modalTitle">Game</div>
+      <button class="modal-close" id="modalClose">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="modal-grid">
+        <div class="modal-field full">
+          <label>Game Title</label>
+          <input type="text" id="f-title" placeholder="Game name...">
+        </div>
+        <div class="modal-field">
+          <label>Platform</label>
+          <select id="f-platform">
+            <option value="">—</option>
+            <option>PC</option><option>PS5</option><option>PS4</option>
+            <option>Switch</option><option>Mobile</option><option>XBOX</option>
+            <option>PCVR</option><option>PSVR</option><option>GBA</option>
+            <option>Steam Deck</option>
+          </select>
+        </div>
+        <div class="modal-field">
+          <label>Year</label>
+          <input type="text" id="f-year" placeholder="2025">
+        </div>
+        <div class="modal-field">
+          <label>Status</label>
+          <select id="f-completed">
+            <option value="false">Not Completed</option>
+            <option value="true">Completed</option>
+          </select>
+        </div>
+        <div class="modal-field">
+          <label>Completion %</label>
+          <input type="text" id="f-conclusion" placeholder="Story, Platinum, 100%...">
+        </div>
+        <div class="modal-field">
+          <label>Start Date</label>
+          <input type="text" id="f-start" placeholder="e.g. 15 jan.">
+        </div>
+        <div class="modal-field">
+          <label>Main Story Date</label>
+          <input type="text" id="f-mainstory" placeholder="e.g. 2 fev.">
+        </div>
+        <div class="modal-field">
+          <label>End Date</label>
+          <input type="text" id="f-end" placeholder="e.g. 10 mar.">
+        </div>
+        <div class="modal-field">
+          <label>Real Time Played</label>
+          <input type="text" id="f-realtime" placeholder="e.g. 32:00">
+        </div>
+        <div class="modal-field">
+          <label>Save Time</label>
+          <input type="text" id="f-savetime" placeholder="e.g. 28:36">
+        </div>
+        <div class="modal-field full">
+          <label>Notes</label>
+          <textarea id="f-notes" rows="3" placeholder="Any notes..."></textarea>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-danger" id="deleteBtn">DELETE</button>
+        <button class="btn btn-ghost" id="cancelBtn">CANCEL</button>
+        <button class="btn btn-primary" id="saveBtn">SAVE</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Add button -->
+<button class="fab" id="addBtn">+</button>
+
+<script>
+// ── DATA ──────────────────────────────────────────────────────────────────────
+let playedGames = [
+  // 2026
+  {id:1,year:'2026',game:'Pokémon TCG Pocket',completed:true,platform:'Mobile',conclusion:'No Story',start:'31 out. (2024)',mainStory:'-',end:'-',realTime:'100:00+?',saveTime:'-',notes:''},
+  {id:2,year:'2026',game:'Old School Runescape',completed:true,platform:'PC',conclusion:'MMO',start:'25 out.',mainStory:'-',end:'?',realTime:'',saveTime:'Infinite',notes:'Ironman - 122h at the start of the year'},
+  {id:3,year:'2026',game:'Ghost of Yotei',completed:false,platform:'PS5',conclusion:'',start:'5 set.',mainStory:'',end:'',realTime:'',saveTime:'',notes:''},
+  {id:4,year:'2026',game:'F1 25',completed:true,platform:'PC',conclusion:'Simulator',start:'3 jan.',mainStory:'-',end:'10 jan.',realTime:'8:35',saveTime:'-',notes:'4.8h quando voltei a jogar / Simulador'},
+  {id:5,year:'2026',game:'Hollow Knight: Silksong',completed:false,platform:'PC',conclusion:'',start:'4 fev.',mainStory:'',end:'',realTime:'',saveTime:'',notes:''},
+  {id:6,year:'2026',game:'Slay the Spire',completed:false,platform:'Mobile',conclusion:'',start:'10 fev.',mainStory:'',end:'',realTime:'',saveTime:'',notes:''},
+  {id:7,year:'2026',game:'God of War - Sons of Sparta',completed:false,platform:'PS5',conclusion:'',start:'13 fev.',mainStory:'',end:'',realTime:'',saveTime:'',notes:''},
+  {id:8,year:'2026',game:'Resident Evil Requiem',completed:true,platform:'PC',conclusion:'Story',start:'1 mar.',mainStory:'12 abr.',end:'12 abr.',realTime:'13:40',saveTime:'7:48',notes:''},
+  {id:9,year:'2026',game:'Crimson Desert',completed:false,platform:'PC',conclusion:'',start:'18 mar.',mainStory:'',end:'',realTime:'',saveTime:'',notes:''},
+  {id:10,year:'2026',game:'Mouse: P.I. For Hire',completed:false,platform:'PC',conclusion:'',start:'16 abr.',mainStory:'',end:'',realTime:'',saveTime:'',notes:''},
+  {id:11,year:'2026',game:'Saros',completed:false,platform:'PS5',conclusion:'',start:'27 abr.',mainStory:'',end:'',realTime:'',saveTime:'',notes:''},
+  {id:12,year:'2026',game:'Counter Strike 2',completed:true,platform:'PC',conclusion:'Multiplayer',start:'8 mai.',mainStory:'-',end:'-',realTime:'',saveTime:'',notes:'Comecei ano com 3569h'},
+  {id:13,year:'2026',game:'Forza Horizon 6',completed:false,platform:'PC',conclusion:'',start:'21 mai.',mainStory:'',end:'',realTime:'',saveTime:'',notes:''},
+  // 2025
+  {id:14,year:'2025',game:'Pokémon TCG Pocket',completed:true,platform:'Mobile',conclusion:'No Story',start:'31 out. (2024)',mainStory:'-',end:'-',realTime:'40:00',saveTime:'-',notes:''},
+  {id:15,year:'2025',game:'Counter Strike 2',completed:true,platform:'PC',conclusion:'Multiplayer',start:'5 jan.',mainStory:'-',end:'-',realTime:'',saveTime:'',notes:'3558h no início do ano'},
+  {id:16,year:'2025',game:"Ghost of Tsushima: Director's Cut",completed:true,platform:'PC',conclusion:'Story + Extras',start:'7 jan.',mainStory:'2 fev.',end:'15 fev.',realTime:'50:20',saveTime:'-',notes:'Retomei de 2024, com 29.6h na Steam'},
+  {id:17,year:'2025',game:'Final Fantasy VII Rebirth',completed:true,platform:'PC',conclusion:'Story + Extras',start:'22 jan.',mainStory:'-',end:'-',realTime:'05:00',saveTime:'-',notes:'Key recebida da Square Enix; para conteúdo. Concluido na PS5 em 2024'},
+  {id:18,year:'2025',game:'Final Fantasy Pixel Remaster',completed:false,platform:'Mobile',conclusion:'',start:'8 fev.',mainStory:'',end:'',realTime:'',saveTime:'',notes:''},
+  {id:19,year:'2025',game:'Balatro',completed:true,platform:'Mobile',conclusion:'No Story',start:'9 fev.',mainStory:'-',end:'11 mar.',realTime:'23:00',saveTime:'-',notes:'Primeira win a 25 fev. / 10 wins neste momento'},
+  {id:20,year:'2025',game:'Kingdom Come Deliverance II',completed:false,platform:'PC',conclusion:'',start:'16 fev.',mainStory:'',end:'',realTime:'',saveTime:'',notes:''},
+  {id:21,year:'2025',game:'Avowed',completed:false,platform:'PC',conclusion:'',start:'19 fev.',mainStory:'',end:'',realTime:'',saveTime:'',notes:'Review RTP Arena'},
+  {id:22,year:'2025',game:'Split Fiction',completed:true,platform:'PC',conclusion:'100%',start:'21 fev.',mainStory:'15 abr.',end:'16 abr.',realTime:'19:25',saveTime:'-',notes:'Pre-release / Review RTP Arena - Com a Sara'},
+  {id:23,year:'2025',game:'Two Point Museum',completed:true,platform:'PC',conclusion:'No Story',start:'1 mar.',mainStory:'-',end:'9 mar.',realTime:'2:50',saveTime:'-',notes:'Quick video / Review RTP Arena'},
+  {id:24,year:'2025',game:'Grand Theft Auto V - Enhanced',completed:true,platform:'PC',conclusion:'Story + Extras',start:'4 mar.',mainStory:'4 abr.',end:'4 abr.',realTime:'32:10',saveTime:'21:25',notes:''},
+  {id:25,year:'2025',game:'Skate (Alpha Test)',completed:true,platform:'PS5',conclusion:'No Story',start:'18 mar.',mainStory:'',end:'',realTime:'1:00',saveTime:'',notes:''},
+  {id:26,year:'2025',game:'Blue Prince',completed:false,platform:'PS5',conclusion:'',start:'14 abr.',mainStory:'',end:'',realTime:'',saveTime:'',notes:''},
+  {id:27,year:'2025',game:'Indiana Jones and the Great Circle',completed:false,platform:'PC',conclusion:'',start:'19 abr.',mainStory:'',end:'',realTime:'',saveTime:'',notes:''},
+  {id:28,year:'2025',game:'The Elder Scrolls: Oblivion Remastered',completed:false,platform:'PC',conclusion:'',start:'22 abr.',mainStory:'',end:'',realTime:'',saveTime:'',notes:''},
+  {id:29,year:'2025',game:'Clair Obscur: Expedition 33',completed:true,platform:'PC',conclusion:'Story',start:'24 abr.',mainStory:'5 mai.',end:'9 jun.',realTime:'40:38',saveTime:'?',notes:'Story terminada com 17:08 (in-game)'},
+  {id:30,year:'2025',game:'Forza Horizon 5',completed:false,platform:'PS5',conclusion:'',start:'1 mai.',mainStory:'',end:'',realTime:'',saveTime:'',notes:''},
+  {id:31,year:'2025',game:'DOOM: The Dark Ages',completed:false,platform:'PC',conclusion:'',start:'16 mai.',mainStory:'',end:'',realTime:'',saveTime:'',notes:''},
+  {id:32,year:'2025',game:'Grand Theft Auto III - The Definitive Edition',completed:true,platform:'PS5',conclusion:'Story',start:'28 mai.',mainStory:'25 jun.',end:'25 jun.',realTime:'12:00',saveTime:'-',notes:''},
+  {id:33,year:'2025',game:'Magic: The Gathering Arena',completed:true,platform:'PC',conclusion:'No Story',start:'11 jun.',mainStory:'',end:'',realTime:'',saveTime:'',notes:'No story, multiplayer'},
+  {id:34,year:'2025',game:'Alan Wake II',completed:false,platform:'PS5',conclusion:'',start:'14 jun.',mainStory:'',end:'',realTime:'',saveTime:'',notes:''},
+  {id:35,year:'2025',game:'Death Stranding 2: On The Beach',completed:true,platform:'PS5',conclusion:'Story + Extras',start:'26 jun.',mainStory:'20 jul.',end:'20 jul.',realTime:'30:00',saveTime:'28:36',notes:"Collector's Edition oferecida pela PlayStation Portugal"},
+  {id:36,year:'2025',game:"Tony Hawk's Pro Skater 3+4",completed:true,platform:'PC',conclusion:'Story',start:'12 jul.',mainStory:'22 jul.',end:'22 jul.',realTime:'05:10',saveTime:'-',notes:'Game Pass'},
+  {id:37,year:'2025',game:"Baldur's Gate 3",completed:false,platform:'PC',conclusion:'',start:'2 ago.',mainStory:'',end:'',realTime:'',saveTime:'',notes:''},
+  {id:38,year:'2025',game:'Battlefield 6 Beta',completed:true,platform:'PC',conclusion:'Multiplayer',start:'10 ago.',mainStory:'-',end:'10 ago.',realTime:'01:00',saveTime:'-',notes:''},
+  {id:39,year:'2025',game:'Lies of P',completed:false,platform:'PS5',conclusion:'',start:'11 ago.',mainStory:'',end:'',realTime:'',saveTime:'',notes:''},
+  {id:40,year:'2025',game:'Skate. (Press Build)',completed:true,platform:'PC',conclusion:'No Story',start:'13 ago.',mainStory:'16 ago.',end:'17 ago.',realTime:'02:00',saveTime:'-',notes:'Early Access'},
+  {id:41,year:'2025',game:'Lost Soul Aside',completed:false,platform:'PS5',conclusion:'',start:'28 ago.',mainStory:'',end:'',realTime:'',saveTime:'',notes:"Can't enjoy the game"},
+  {id:42,year:'2025',game:'Ghost of Yotei',completed:false,platform:'PS5',conclusion:'',start:'5 set.',mainStory:'',end:'',realTime:'',saveTime:'',notes:'Early Access'},
+  {id:43,year:'2025',game:'Runescape - Catalyst',completed:true,platform:'PC',conclusion:'MMO',start:'15 set.',mainStory:'-',end:'19 out.',realTime:'81:00',saveTime:'-',notes:'League / 1849h na Steam quando comecei'},
+  {id:44,year:'2025',game:'Skate.',completed:true,platform:'PS5',conclusion:'No Story',start:'16 set.',mainStory:'-',end:'4 nov.',realTime:'7:30',saveTime:'-',notes:''},
+  {id:45,year:'2025',game:'Call of Duty: Black Ops 7 (Beta)',completed:true,platform:'PC',conclusion:'Multiplayer',start:'2 out.',mainStory:'',end:'',realTime:'',saveTime:'',notes:''},
+  {id:46,year:'2025',game:'Battlefield 6',completed:true,platform:'PC',conclusion:'Multiplayer',start:'11 out.',mainStory:'',end:'',realTime:'',saveTime:'',notes:'Not playing campaign due to bad reviews'},
+  {id:47,year:'2025',game:'Old School Runescape - Grid Master',completed:true,platform:'PC',conclusion:'MMO',start:'18 out.',mainStory:'-',end:'23 out.',realTime:'3:00',saveTime:'-',notes:'Community Event - 48.4h quando comecei'},
+  {id:48,year:'2025',game:'Old School Runescape',completed:true,platform:'PC',conclusion:'MMO',start:'25 out.',mainStory:'-',end:'?',realTime:'',saveTime:'Infinite',notes:'Ironman - 51h quando comecei'},
+  {id:49,year:'2025',game:'Call of Duty: Black Ops 7',completed:true,platform:'PC',conclusion:'Multiplayer',start:'14 nov.',mainStory:'-',end:'30 nov.',realTime:'15:00',saveTime:'11:13',notes:'Multiplayer - First entire prestige. / 1.19 W/L & 1.19 K/D'},
+  {id:50,year:'2025',game:'Alentejo: The Tinto &',completed:false,platform:'PC',conclusion:'',start:'23 nov.',mainStory:'',end:'',realTime:'02:00',saveTime:'',notes:'Review RTP Arena; não consegui acabar'},
+  {id:51,year:'2025',game:'Red Dead Redemption',completed:false,platform:'PS5',conclusion:'',start:'2 dez.',mainStory:'',end:'',realTime:'',saveTime:'',notes:''},
+  {id:52,year:'2025',game:'F1 25',completed:true,platform:'PCVR',conclusion:'No Story',start:'10 dez.',mainStory:'',end:'',realTime:'',saveTime:'',notes:'VR + Simulator'},
+  {id:53,year:'2025',game:'Skate Story',completed:false,platform:'PS5',conclusion:'',start:'12 dez.',mainStory:'',end:'',realTime:'',saveTime:'',notes:''},
+  // 2024
+  {id:54,year:'2024',game:'Sea of Stars',completed:true,platform:'PS5',conclusion:'Story + Extras',start:'17 dez.',mainStory:'11 jan.',end:'11 jan.',realTime:'32:00',saveTime:'03:30',notes:'Início em 2023'},
+  {id:55,year:'2024',game:'Counter-Strike 2',completed:true,platform:'PC',conclusion:'Multiplayer',start:'2 jan.',mainStory:'-',end:'-',realTime:'',saveTime:'-',notes:'Início ano - 3388h'},
+  {id:56,year:'2024',game:'Prince of Persia: The Lost Crown',completed:true,platform:'PS5',conclusion:'Story',start:'3 jan.',mainStory:'19 jan.',end:'19 jan.',realTime:'22:00',saveTime:'21:12',notes:'Conteúdo RTP Arena'},
+  {id:57,year:'2024',game:'Diablo IV',completed:true,platform:'PC',conclusion:'Story',start:'20 jan.',mainStory:'5 fev.',end:'13 set.',realTime:'73:00',saveTime:'-',notes:'Continuei o playthrough de 2023 (com 10h jogadas) / Main story (21h) // Continuei em julho com a Sara'},
+  {id:58,year:'2024',game:'Crisis Core - Final Fantasy VII - Reunion',completed:true,platform:'PS5',conclusion:'Story',start:'21 jan.',mainStory:'28 jan.',end:'28 jan.',realTime:'13:00',saveTime:'10:44',notes:'Continuei o playthrough de 2023 (com 2h jogadas)'},
+  {id:59,year:'2024',game:'Final Fantasy VII Rebirth (Demo)',completed:true,platform:'PS5',conclusion:'100%',start:'7 fev.',mainStory:'7 fev.',end:'7 fev.',realTime:'02:00',saveTime:'01:49',notes:''},
+  {id:60,year:'2024',game:'Skate. (Alpha Test)',completed:true,platform:'PC',conclusion:'No Story',start:'7 fev.',mainStory:'-',end:'7 fev.',realTime:'03:00',saveTime:'-',notes:''},
+  {id:61,year:'2024',game:'Old School Runescape',completed:false,platform:'PC',conclusion:'Multiplayer',start:'13 fev.',mainStory:'-',end:'',realTime:'',saveTime:'',notes:'Group Ironman (Diogo & Felgueiras)'},
+  {id:62,year:'2024',game:'Tomb Raider I - Remastered',completed:true,platform:'XBOX',conclusion:'Story',start:'18 fev.',mainStory:'26 fev.',end:'26 fev.',realTime:'13:42',saveTime:'09:13',notes:'Main Game, não fiz o DLC "Unfinished Business"'},
+  {id:63,year:'2024',game:'Final Fantasy VII Rebirth',completed:true,platform:'PS5',conclusion:'Story + Extras',start:'29 fev.',mainStory:'20 mar.',end:'',realTime:'106:00',saveTime:'-',notes:'Main Story - 46h08'},
+  {id:64,year:'2024',game:'Rise of the Ronin',completed:false,platform:'PS5',conclusion:'',start:'22 mar.',mainStory:'',end:'',realTime:'',saveTime:'',notes:''},
+  {id:65,year:'2024',game:'Helldivers II',completed:false,platform:'PC',conclusion:'Multiplayer',start:'24 mar.',mainStory:'',end:'',realTime:'',saveTime:'',notes:''},
+  {id:66,year:'2024',game:'The Sims 4',completed:false,platform:'PC',conclusion:'',start:'2 abr.',mainStory:'',end:'',realTime:'',saveTime:'',notes:''},
+  {id:67,year:'2024',game:"Astro's Playroom",completed:true,platform:'PS5',conclusion:'Platinum',start:'7 abr.',mainStory:'7 abr.',end:'7 abr.',realTime:'05:00',saveTime:'03:00',notes:'Easy Platinum'},
+  {id:68,year:'2024',game:'Final Fantasy XVI: The Rising Tide (DLC)',completed:true,platform:'PS5',conclusion:'Story + Extras',start:'18 abr.',mainStory:'25 abr.',end:'25 abr.',realTime:'05:00',saveTime:'-',notes:'74h na PS quando comecei'},
+  {id:69,year:'2024',game:'Harry Potter and the Chamber of Secrets',completed:true,platform:'GBA',conclusion:'Story',start:'20 abr.',mainStory:'25 abr.',end:'25 abr.',realTime:'04:30',saveTime:'04:30',notes:'Emulator Delta'},
+  {id:70,year:'2024',game:'Grand Theft Auto: Vice City',completed:true,platform:'Mobile',conclusion:'Story',start:'25 abr.',mainStory:'17 mai.',end:'17 mai.',realTime:'12:29',saveTime:'08:48',notes:'Teste Plataforma Netflix'},
+  {id:71,year:'2024',game:'Stellar Blade',completed:true,platform:'PS5',conclusion:'Story + Extras',start:'29 abr.',mainStory:'',end:'',realTime:'28:00',saveTime:'30:58',notes:''},
+  {id:72,year:'2024',game:'Session: Skate Sim',completed:true,platform:'PC',conclusion:'No Story',start:'1 mai.',mainStory:'-',end:'8 mai.',realTime:'03:00',saveTime:'-',notes:'Continuei a jogar apenas por diversão.'},
+  {id:73,year:'2024',game:'Pokérogue',completed:false,platform:'PC',conclusion:'No Story',start:'1 mai.',mainStory:'',end:'',realTime:'',saveTime:'',notes:'Fan-made roguelite de Pokémon (browser based)'},
+  {id:74,year:'2024',game:'xDefiant',completed:true,platform:'PC',conclusion:'Multiplayer',start:'23 mai.',mainStory:'-',end:'-',realTime:'15:00',saveTime:'-',notes:''},
+  {id:75,year:'2024',game:'Hades',completed:false,platform:'Mobile',conclusion:'',start:'5 jun.',mainStory:'',end:'',realTime:'',saveTime:'',notes:''},
+  {id:76,year:'2024',game:"Ghost of Tsushima: Director's Cut",completed:false,platform:'PC',conclusion:'',start:'23 jun.',mainStory:'',end:'',realTime:'',saveTime:'',notes:''},
+  {id:77,year:'2024',game:'Chained Together',completed:true,platform:'PC',conclusion:'Story + Extras',start:'22 jul.',mainStory:'26 jul.',end:'26 jul.',realTime:'06:00',saveTime:'05:45',notes:'C/ a Sara'},
+  {id:78,year:'2024',game:'Concord',completed:false,platform:'PC',conclusion:'Multiplayer',start:'24 jul.',mainStory:'-',end:'27 jul.',realTime:'00:58',saveTime:'-',notes:'Para gravar conteúdo'},
+  {id:79,year:'2024',game:'Diablo Immortal',completed:false,platform:'Mobile',conclusion:'',start:'29 ago.',mainStory:'',end:'',realTime:'',saveTime:'',notes:''},
+  {id:80,year:'2024',game:'Astro Bot',completed:true,platform:'PS5',conclusion:'Story',start:'30 ago.',mainStory:'20 set.',end:'',realTime:'',saveTime:'',notes:''},
+  {id:81,year:'2024',game:'Harry Potter: Quidditch Champions',completed:false,platform:'PS5',conclusion:'',start:'3 set.',mainStory:'',end:'',realTime:'',saveTime:'',notes:''},
+  {id:82,year:'2024',game:'Call of Duty: Black Ops 6 (Beta)',completed:true,platform:'PC',conclusion:'Multiplayer',start:'6 set.',mainStory:'-',end:'9 set.',realTime:'02:00',saveTime:'-',notes:''},
+  {id:83,year:'2024',game:"Uncharted: Drake's Fortune",completed:false,platform:'PS5',conclusion:'Story',start:'9 set.',mainStory:'13 set.',end:'13 set.',realTime:'08:00',saveTime:'07:20',notes:''},
+  {id:84,year:'2024',game:"Uncharted 3: Drake's Deception",completed:true,platform:'PS5',conclusion:'Story',start:'14 set.',mainStory:'17 set.',end:'17 set.',realTime:'10:00',saveTime:'07:48',notes:''},
+  {id:85,year:'2024',game:"Uncharted 4: A Thief's End",completed:true,platform:'PS5',conclusion:'Story',start:'18 set.',mainStory:'28 set.',end:'28 set.',realTime:'11:54',saveTime:'11:54',notes:''},
+  {id:86,year:'2024',game:'Monument Valley',completed:false,platform:'Mobile',conclusion:'',start:'21 set.',mainStory:'',end:'',realTime:'',saveTime:'',notes:'Jogo Netflix'},
+  {id:87,year:'2024',game:'Europa (Demo)',completed:true,platform:'PC',conclusion:'',start:'26 set.',mainStory:'-',end:'26 set.',realTime:'00:25',saveTime:'-',notes:''},
+  {id:88,year:'2024',game:"Death Stranding: Director's Cut",completed:true,platform:'PC',conclusion:'Story',start:'3 out.',mainStory:'20 out.',end:'20 out.',realTime:'34:00',saveTime:'27:16',notes:'Já tinha 5.7 horas jogadas na Steam antes do último e definitivo playthrough.'},
+  {id:89,year:'2024',game:'Throne & Liberty',completed:false,platform:'PC',conclusion:'',start:'4 out.',mainStory:'',end:'',realTime:'',saveTime:'',notes:''},
+  {id:90,year:'2024',game:'Skate. (Alpha Test)',completed:false,platform:'Mobile',conclusion:'No Story',start:'10 out.',mainStory:'-',end:'13 out.',realTime:'02:00',saveTime:'-',notes:''},
+  {id:91,year:'2024',game:'The Elder Scrolls: Castles',completed:false,platform:'Mobile',conclusion:'',start:'11 out.',mainStory:'',end:'',realTime:'',saveTime:'',notes:''},
+  {id:92,year:'2024',game:'Horizon Zero Dawn Remastered',completed:false,platform:'PS5',conclusion:'',start:'26 out.',mainStory:'',end:'',realTime:'',saveTime:'',notes:''},
+  {id:93,year:'2024',game:'Call of Duty Black Ops 6 (Campaign)',completed:true,platform:'PC',conclusion:'Story + Extras',start:'26 out.',mainStory:'9 dez.',end:'9 dez.',realTime:'09:00',saveTime:'-',notes:'Vídeo YouTube'},
+  {id:94,year:'2024',game:'Dragon Age: The Veilguard',completed:false,platform:'PC',conclusion:'',start:'31 out.',mainStory:'',end:'',realTime:'',saveTime:'',notes:''},
+  {id:95,year:'2024',game:'Pokémon TCG Pocket',completed:true,platform:'Mobile',conclusion:'No Story',start:'31 out.',mainStory:'-',end:'24 out.',realTime:'21:54',saveTime:'-',notes:'Primeiro evento concluído (45 wins)'},
+  {id:96,year:'2024',game:'Brighter Shores',completed:false,platform:'PC',conclusion:'',start:'6 nov.',mainStory:'',end:'',realTime:'',saveTime:'',notes:''},
+  {id:97,year:'2024',game:'LEGO Horizon Adventures',completed:false,platform:'PS5',conclusion:'',start:'17 nov.',mainStory:'',end:'',realTime:'',saveTime:'',notes:''},
+  {id:98,year:'2024',game:'Claw',completed:true,platform:'PC',conclusion:'Story + Extras',start:'19 nov.',mainStory:'24 nov.',end:'24 nov.',realTime:'6:30',saveTime:'-',notes:''},
+  {id:99,year:'2024',game:'Balatro',completed:false,platform:'Mobile',conclusion:'',start:'20 nov.',mainStory:'',end:'',realTime:'',saveTime:'',notes:''},
+  {id:100,year:'2024',game:'Path of Exile II',completed:false,platform:'PC',conclusion:'',start:'12 dez.',mainStory:'',end:'',realTime:'',saveTime:'',notes:''},
+  {id:101,year:'2024',game:'Octopath Traveler II',completed:false,platform:'PS5',conclusion:'',start:'17 dez.',mainStory:'',end:'',realTime:'',saveTime:'',notes:''},
+  {id:102,year:'2024',game:'Hogwarts Legacy',completed:false,platform:'PS5',conclusion:'',start:'',mainStory:'',end:'',realTime:'',saveTime:'',notes:''},
+  {id:103,year:'2024',game:'Toy Story 2: Buzz Lightyear to the Rescue',completed:true,platform:'PS5',conclusion:'Platinum',start:'26 dez.',mainStory:'28 dez.',end:'28 dez.',realTime:'4:00',saveTime:'-',notes:'Easy Platinum. Para vídeo.'},
+  // 2023
+  {id:104,year:'2023',game:'Call of Duty Modern Warfare II (Campaign)',completed:true,platform:'PC',conclusion:'Story',start:'8 jan.',mainStory:'',end:'13 jan.',realTime:'44',saveTime:'-',notes:'Veteran Difficulty // Multiplayer'},
+  {id:105,year:'2023',game:'Crisis Core: Final Fantasy Reunion',completed:false,platform:'PS5',conclusion:'',start:'14 jan.',mainStory:'',end:'',realTime:'',saveTime:'',notes:''},
+  {id:106,year:'2023',game:'Hogwarts Legacy',completed:true,platform:'PS5',conclusion:'Story + Extras',start:'1 fev.',mainStory:'',end:'23 mar.',realTime:'36',saveTime:'36',notes:'Review RTP Arena'},
+  {id:107,year:'2023',game:'Returnal',completed:true,platform:'PC',conclusion:'Story',start:'16 fev.',mainStory:'',end:'24 fev.',realTime:'4.6',saveTime:'5.5',notes:'Teste Versão PC'},
+  {id:108,year:'2023',game:'Atomic Heart',completed:false,platform:'PC',conclusion:'',start:'17 fev.',mainStory:'',end:'',realTime:'',saveTime:'',notes:'Review RTP Arena'},
+  {id:109,year:'2023',game:'Horizon Call of the Mountain',completed:true,platform:'PSVR',conclusion:'Story + Extras',start:'22 fev.',mainStory:'',end:'12 mar.',realTime:'9',saveTime:'-',notes:'Bug nas horas da PS'},
+  {id:110,year:'2023',game:'Hi-Fi Rush',completed:false,platform:'XBOX',conclusion:'',start:'3 mar.',mainStory:'',end:'',realTime:'',saveTime:'',notes:''},
+  {id:111,year:'2023',game:'Diablo IV (Beta)',completed:true,platform:'PC',conclusion:'Story',start:'17 mar.',mainStory:'',end:'26 mar.',realTime:'11',saveTime:'-',notes:'Nível 20 (unlockable cosmetic) | Ato 1'},
+  {id:112,year:'2023',game:'Elden Ring',completed:true,platform:'PC',conclusion:'Story + Extras',start:'20 mar.',mainStory:'',end:'1 mai.',realTime:'77.1',saveTime:'65',notes:'Final Boss morto a 29 abr. // Outro character com 4,5h'},
+  {id:113,year:'2023',game:'OlliOlli World',completed:false,platform:'PS5',conclusion:'',start:'22 mar.',mainStory:'',end:'',realTime:'',saveTime:'',notes:''},
+  {id:114,year:'2023',game:'Pokémon Infinite Fusion',completed:false,platform:'Steam Deck',conclusion:'',start:'9 abr.',mainStory:'',end:'',realTime:'',saveTime:'',notes:''},
+  {id:115,year:'2023',game:'Resident Evil 4 (Remake)',completed:true,platform:'PS5',conclusion:'Story + Extras',start:'30 abr.',mainStory:'',end:'11 mai.',realTime:'14',saveTime:'14.5',notes:''},
+  {id:116,year:'2023',game:'The Legend of Zelda: Tears of the Kingdom',completed:true,platform:'Switch',conclusion:'Story + Extras',start:'12 mai.',mainStory:'',end:'13 set.',realTime:'54',saveTime:'-',notes:''},
+  {id:117,year:'2023',game:'Final Fantasy XVI (Demo)',completed:true,platform:'PS5',conclusion:'100%',start:'12 jun.',mainStory:'12 jun.',end:'12 jun.',realTime:'2.5',saveTime:'-',notes:'Demo com Battle Special (Eikon Challenge)'},
+  {id:118,year:'2023',game:'Final Fantasy XVI',completed:true,platform:'PS5',conclusion:'Platinum',start:'19 jun.',mainStory:'',end:'26 jul.',realTime:'73',saveTime:'70',notes:'Story terminada a 19/7 (45h) // Platinum às 70h'},
+  {id:119,year:'2023',game:'Final Fantasy XVI: Echoes of the Fallen',completed:true,platform:'PS5',conclusion:'Platinum',start:'8 dez.',mainStory:'9 dez.',end:'9 dez.',realTime:'4',saveTime:'4',notes:'1º DLC - 70h no Main Game quando comecei'},
+  {id:120,year:'2023',game:'Returnal',completed:true,platform:'PS5',conclusion:'Platinum',start:'26 jul.',mainStory:'',end:'6 ago.',realTime:'64',saveTime:'-',notes:'Para terminar o Platinum (comecei com 49h)'},
+  {id:121,year:'2023',game:'Final Fantasy VII',completed:false,platform:'PS5',conclusion:'',start:'27 jul.',mainStory:'',end:'',realTime:'',saveTime:'',notes:''},
+  {id:122,year:'2023',game:'Celeste',completed:false,platform:'PS5',conclusion:'',start:'3 ago.',mainStory:'',end:'',realTime:'',saveTime:'',notes:''},
+  {id:123,year:'2023',game:"Baldur's Gate 3",completed:false,platform:'PC',conclusion:'',start:'15 ago.',mainStory:'',end:'',realTime:'',saveTime:'',notes:''},
+  {id:124,year:'2023',game:'Immortals of Aveum',completed:true,platform:'PC',conclusion:'Story',start:'22 ago.',mainStory:'',end:'1 set.',realTime:'13.9',saveTime:'-',notes:'Review no YouTube'},
+  {id:125,year:'2023',game:'Counter-Strike: Global Offensive',completed:true,platform:'PC',conclusion:'Multiplayer',start:'24 ago.',mainStory:'',end:'2 set.',realTime:'3310',saveTime:'-',notes:'Jogo "acabou"'},
+  {id:126,year:'2023',game:'Sea of Stars',completed:false,platform:'PS5',conclusion:'',start:'29 ago.',mainStory:'',end:'',realTime:'',saveTime:'',notes:'Recomecei a 17 dez com 1h jogada'},
+  {id:127,year:'2023',game:'Diablo IV',completed:false,platform:'PC',conclusion:'',start:'30 ago.',mainStory:'',end:'',realTime:'',saveTime:'',notes:''},
+  {id:128,year:'2023',game:'Starfield',completed:true,platform:'PC',conclusion:'Story',start:'6 set.',mainStory:'',end:'14 dez.',realTime:'21.7',saveTime:'12.3',notes:'Recomecei a 27 nov.'},
+  {id:129,year:'2023',game:'Final Fantasy VII Ever Crisis',completed:false,platform:'Mobile',conclusion:'',start:'16 set.',mainStory:'',end:'',realTime:'',saveTime:'',notes:''},
+  {id:130,year:'2023',game:'Cyberpunk 2077 (2.0 + Phantom Liberty DLC)',completed:true,platform:'PC',conclusion:'Story + Extras',start:'21 set.',mainStory:'',end:'18 nov.',realTime:'85.6',saveTime:'49.5',notes:'DLC a 26 de setembro, 2.0 a 21 (19,6h) || Review RTP Arena || New Game + DLC terminado 63.1h'},
+  {id:131,year:'2023',game:"Counter-Strike 2 (Limited Test Beta)",completed:true,platform:'PC',conclusion:'Multiplayer',start:'2 set.',mainStory:'',end:'27 set.',realTime:'45',saveTime:'-',notes:''},
+  {id:132,year:'2023',game:"Counter-Strike 2",completed:true,platform:'PC',conclusion:'Multiplayer',start:'27 set.',mainStory:'-',end:'-',realTime:'',saveTime:'',notes:'Início com 3355 horas'},
+  {id:133,year:'2023',game:"Marvel's Spider Man 2",completed:true,platform:'PS5',conclusion:'Platinum',start:'2 out.',mainStory:'',end:'18 nov.',realTime:'31',saveTime:'-',notes:'Review RTP Arena | Main Story terminada a 29 out.'},
+  {id:134,year:'2023',game:'Call of Duty Modern Warfare III - Open Beta',completed:true,platform:'PC',conclusion:'Multiplayer',start:'15 out.',mainStory:'',end:'',realTime:'',saveTime:'',notes:''},
+  {id:135,year:'2023',game:'Call of Duty Modern Warfare III - Multiplayer',completed:false,platform:'PC',conclusion:'Multiplayer',start:'10 nov.',mainStory:'',end:'',realTime:'',saveTime:'',notes:''},
+  {id:136,year:'2023',game:'Skate. (Alpha Test)',completed:true,platform:'PC',conclusion:'No Story',start:'17 nov.',mainStory:'',end:'18 nov.',realTime:'1',saveTime:'-',notes:''},
+  {id:137,year:'2023',game:'Half-Life: Alyx - Levitation Mod',completed:false,platform:'PCVR',conclusion:'',start:'20 nov.',mainStory:'',end:'22 nov.',realTime:'-',saveTime:'-',notes:'Problemas técnicos com o headset'},
+  {id:138,year:'2023',game:'Pharaoh: A New Era',completed:false,platform:'PC',conclusion:'',start:'27 nov.',mainStory:'',end:'',realTime:'',saveTime:'',notes:''},
+  {id:139,year:'2023',game:'Red Dead Redemption II',completed:false,platform:'PC',conclusion:'',start:'6 dez.',mainStory:'',end:'',realTime:'',saveTime:'',notes:''},
+  {id:140,year:'2023',game:'The Finals',completed:true,platform:'PC',conclusion:'Multiplayer',start:'8 dez.',mainStory:'-',end:'-',realTime:'',saveTime:'',notes:''},
+  {id:141,year:'2023',game:'God of War Ragnarok: Valhalla',completed:true,platform:'PS5',conclusion:'Story',start:'12 dez.',mainStory:'',end:'16 dez.',realTime:'7',saveTime:'-',notes:'DLC Gratuito'},
+  // 2022
+  {id:142,year:'2022',game:'Runescape',completed:true,platform:'PC',conclusion:'No Story',start:'2020',mainStory:'',end:'1 fev.',realTime:'-',saveTime:'-',notes:'True Maxed'},
+  {id:143,year:'2022',game:'Melvor Idle',completed:true,platform:'PC',conclusion:'No Story',start:'2021',mainStory:'',end:'-',realTime:'-',saveTime:'-',notes:''},
+  {id:144,year:'2022',game:'God of War',completed:true,platform:'PS5',conclusion:'Story + Extras',start:'28 dez.',mainStory:'',end:'30 jan.',realTime:'52',saveTime:'-',notes:'Valkyries ✅'},
+  {id:145,year:'2022',game:'Horizon Forbidden West',completed:true,platform:'PS5',conclusion:'Story',start:'31 jan.',mainStory:'',end:'7 fev.',realTime:'30',saveTime:'-',notes:'Trabalho RTP Arena'},
+  {id:146,year:'2022',game:'Pokémon Legends Arceus',completed:false,platform:'Switch',conclusion:'',start:'10 mar.',mainStory:'',end:'',realTime:'',saveTime:'',notes:''},
+  {id:147,year:'2022',game:'Counter-Strike: Global Offensive',completed:true,platform:'PC',conclusion:'Multiplayer',start:'13 mar.',mainStory:'',end:'-',realTime:'3000',saveTime:'-',notes:''},
+  {id:148,year:'2022',game:'Returnal',completed:true,platform:'PS5',conclusion:'Story + Extras',start:'23 mar.',mainStory:'',end:'30 mar.',realTime:'51',saveTime:'49',notes:'DLC: Ascension 100% (8 horas)'},
+  {id:149,year:'2022',game:"Death's Stranding Director's Cut",completed:false,platform:'PC',conclusion:'',start:'21 abr.',mainStory:'',end:'',realTime:'',saveTime:'',notes:''},
+  {id:150,year:'2022',game:'Shadow of the Tomb Raider',completed:true,platform:'PS5',conclusion:'Story + Extras',start:'4 jul.',mainStory:'',end:'25 jul.',realTime:'10',saveTime:'-',notes:''},
+  {id:151,year:'2022',game:'Stray',completed:false,platform:'PS5',conclusion:'',start:'2 ago.',mainStory:'',end:'',realTime:'',saveTime:'',notes:''},
+  {id:152,year:'2022',game:'The Dark Pictures Anthology: Man of Medan',completed:true,platform:'PS5',conclusion:'Story',start:'2 ago.',mainStory:'',end:'5 ago.',realTime:'2',saveTime:'-',notes:''},
+  {id:153,year:'2022',game:'Little Nightmares',completed:false,platform:'PS5',conclusion:'',start:'5 ago.',mainStory:'',end:'',realTime:'',saveTime:'',notes:''},
+  {id:154,year:'2022',game:'Metal: Hellsinger',completed:true,platform:'PC',conclusion:'Story',start:'15 set.',mainStory:'',end:'19 out.',realTime:'5',saveTime:'-',notes:''},
+  {id:155,year:'2022',game:'Elden Ring',completed:false,platform:'PC',conclusion:'',start:'21 set.',mainStory:'',end:'',realTime:'',saveTime:'',notes:''},
+  {id:156,year:'2022',game:'Claw',completed:true,platform:'PC',conclusion:'Story',start:'22 set.',mainStory:'',end:'23 set.',realTime:'6',saveTime:'-',notes:''},
+  {id:157,year:'2022',game:"Assassin's Creed Origins",completed:false,platform:'PS5',conclusion:'',start:'30 set.',mainStory:'',end:'',realTime:'',saveTime:'',notes:''},
+  {id:158,year:'2022',game:'Marvel Snap',completed:true,platform:'Mobile',conclusion:'Multiplayer',start:'23 out.',mainStory:'',end:'24 out.',realTime:'6',saveTime:'-',notes:''},
+  {id:159,year:'2022',game:'God of War Ragnarok',completed:true,platform:'PS5',conclusion:'Platinum',start:'23 out.',mainStory:'',end:'31 dez.',realTime:'62',saveTime:'-',notes:'Trabalho RTP Arena'},
+  {id:160,year:'2022',game:'Call of Duty Modern Warfare II',completed:true,platform:'PC',conclusion:'Multiplayer',start:'4 nov.',mainStory:'',end:'-',realTime:'36',saveTime:'-',notes:''},
+  {id:161,year:'2022',game:'Ori and the Forbidden Forest - Definitive Edition',completed:false,platform:'Steam Deck',conclusion:'',start:'24 dez.',mainStory:'',end:'',realTime:'',saveTime:'',notes:''},
+];
+
+let wishlistGames = [
+  {id:201,year:'2025',game:'Judas',platform:'PC',releaseDate:'TBD',publisher:'',access:false},
+  {id:202,year:'2026',game:'Grand Theft Auto VI',platform:'PS5',releaseDate:'19 novembro',publisher:'Rockstar Games',access:false},
+  {id:203,year:'2026',game:'007: First Light',platform:'',releaseDate:'27 maio',publisher:'IO Interactive',access:false},
+  {id:204,year:'2026',game:'Saros',platform:'PS5',releaseDate:'30 abril',publisher:'Housemarque',access:false},
+  {id:205,year:'2026',game:'Resident Evil: Requiem',platform:'',releaseDate:'27 fevereiro',publisher:'Capcom',access:false},
+  {id:206,year:'2025',game:'Ghost of Yotei',platform:'PS5',releaseDate:'2 outubro',publisher:'',access:true},
+  {id:207,year:'2025',game:'Borderlands 4',platform:'PC',releaseDate:'12 setembro',publisher:'2K Games',access:false},
+  {id:208,year:'2025',game:'Hell is Us',platform:'PS5',releaseDate:'4 setembro',publisher:'',access:false},
+  {id:209,year:'2025',game:'Lost Soul Aside',platform:'',releaseDate:'30 maio',publisher:'',access:true},
+  {id:210,year:'2025',game:'Doom: The Dark Ages',platform:'PC',releaseDate:'15 maio',publisher:'',access:true},
+  {id:211,year:'2025',game:'Clair Obscur: Expedition 33',platform:'PC',releaseDate:'24 abril',publisher:'',access:true},
+  {id:212,year:'2025',game:"Assassin's Creed Shadows",platform:'PS5',releaseDate:'20 março',publisher:'Ubisoft',access:false},
+  {id:213,year:'2025',game:'Split Fiction',platform:'PS5',releaseDate:'6 março',publisher:'EA',access:true},
+  {id:214,year:'2024',game:'Black Myth Wukong',platform:'PC',releaseDate:'',publisher:'',access:false},
+  {id:215,year:'2024',game:'Fallout London',platform:'PC',releaseDate:'',publisher:'',access:true},
+  {id:216,year:'2024',game:"Dragon's Dogma II",platform:'PS5',releaseDate:'',publisher:'',access:true},
+  {id:217,year:'2024',game:'Final Fantasy VII Rebirth',platform:'PS5',releaseDate:'',publisher:'',access:true},
+  {id:218,year:'2024',game:'Prince of Persia: The Lost Crown',platform:'PS5',releaseDate:'',publisher:'',access:true},
+  {id:219,year:'2023',game:'Half-Life: Alyx (Levitation Mod)',platform:'PCVR',releaseDate:'Out',publisher:'',access:true},
+  {id:220,year:'2023',game:"Baldur's Gate 3",platform:'PC',releaseDate:'Out',publisher:'',access:true},
+  {id:221,year:'2023',game:'Diablo IV',platform:'PC',releaseDate:'Out',publisher:'',access:true},
+  {id:222,year:'2023',game:'Starfield',platform:'PC',releaseDate:'6 set. 2023',publisher:'',access:true},
+  {id:223,year:'2023',game:'Cyberpunk 2077: Phantom Liberty (DLC)',platform:'PC',releaseDate:'26 set. 2023',publisher:'',access:true},
+  {id:224,year:'2023',game:'Immortals of Aveum',platform:'PC',releaseDate:'',publisher:'',access:true},
+  {id:225,year:'2023',game:'Sea of Stars',platform:'PS5',releaseDate:'Final Agosto',publisher:'',access:true},
+  {id:226,year:'2023',game:'Atomic Heart',platform:'PC',releaseDate:'Out',publisher:'',access:true},
+];
+
+// ── STATE ─────────────────────────────────────────────────────────────────────
+let currentTab = 'played';
+let currentFilter = 'all';
+let currentYear = '';
+let currentPlatform = '';
+let currentSearch = '';
+let currentView = 'grid';
+let editingId = null;
+let nextId = 300;
+
+// ── HELPERS ───────────────────────────────────────────────────────────────────
+function getStatus(g) {
+  if (g.completed) return 'completed';
+  return 'incomplete';
+}
+
+function platforms() {
+  const all = playedGames.map(g => g.platform).filter(Boolean);
+  return [...new Set(all)].sort();
+}
+
+function years() {
+  const all = playedGames.map(g => g.year).filter(Boolean);
+  return [...new Set(all)].sort((a,b) => b - a);
+}
+
+// ── RENDER ────────────────────────────────────────────────────────────────────
+function renderStats() {
+  const total = playedGames.length;
+  const done = playedGames.filter(g => g.completed).length;
+  const notDone = total - done;
+  const years2 = [...new Set(playedGames.map(g => g.year))].length;
+
+  document.getElementById('headerStats').innerHTML = `
+    <div class="stat-chip"><div class="val cyan">${total}</div><div class="lbl">Total</div></div>
+    <div class="stat-chip"><div class="val green">${done}</div><div class="lbl">Completed</div></div>
+    <div class="stat-chip"><div class="val orange">${notDone}</div><div class="lbl">Backlog</div></div>
+    <div class="stat-chip"><div class="val">${years2}</div><div class="lbl">Years</div></div>
+    <div class="stat-chip"><div class="val">${Math.round(done/total*100)}%</div><div class="lbl">Rate</div></div>
+  `;
+}
+
+function filterGames() {
+  let games = [...playedGames];
+  if (currentSearch) {
+    const q = currentSearch.toLowerCase();
+    games = games.filter(g => g.game.toLowerCase().includes(q) || (g.notes||'').toLowerCase().includes(q) || (g.platform||'').toLowerCase().includes(q));
+  }
+  if (currentFilter === 'completed') games = games.filter(g => g.completed);
+  if (currentFilter === 'incomplete') games = games.filter(g => !g.completed);
+  if (currentYear) games = games.filter(g => g.year === currentYear);
+  if (currentPlatform) games = games.filter(g => g.platform === currentPlatform);
+  return games;
+}
+
+function renderPlayed() {
+  const games = filterGames();
+  const main = document.getElementById('mainContent');
+
+  if (!games.length) {
+    main.innerHTML = '<div class="empty">// NO GAMES FOUND</div>';
+    return;
+  }
+
+  // Group by year
+  const byYear = {};
+  games.forEach(g => {
+    if (!byYear[g.year]) byYear[g.year] = [];
+    byYear[g.year].push(g);
+  });
+
+  const sortedYears = Object.keys(byYear).sort((a,b) => b - a);
+
+  let html = '';
+
+  if (currentView === 'list') {
+    html += `<div class="list-header">
+      <span></span>
+      <span>Game</span>
+      <span>Platform</span>
+      <span>Status</span>
+      <span>Real Time</span>
+      <span>Dates</span>
+      <span>Notes</span>
+    </div>`;
+    html += '<div class="games-list">';
+    sortedYears.forEach(year => {
+      html += `<div class="section-header">${year} — ${byYear[year].length} GAMES</div>`;
+      byYear[year].forEach(g => {
+        const s = getStatus(g);
+        const statusLabel = g.completed ? 'DONE' : 'TODO';
+        const statusClass = g.completed ? 'done' : 'backlog';
+        html += `
+          <div class="game-row" onclick="openModal(${g.id})">
+            <div class="row-accent ${statusClass}"></div>
+            <div class="row-title">${g.game}</div>
+            <div class="row-platform">${g.platform || '—'}</div>
+            <div class="row-status"><span class="status-badge ${statusClass}">${statusLabel}</span></div>
+            <div class="row-time">${g.realTime || '—'}</div>
+            <div class="row-dates">${g.start || '—'}</div>
+            <div class="row-notes">${g.notes || ''}</div>
+          </div>`;
+      });
+    });
+    html += '</div>';
+  } else {
+    sortedYears.forEach(year => {
+      html += `<div class="section-header">${year} — ${byYear[year].length} GAMES</div>`;
+      html += '<div class="games-grid">';
+      byYear[year].forEach(g => {
+        const statusClass = g.completed ? 'done' : 'backlog';
+        const statusLabel = g.completed ? 'DONE' : 'TODO';
+        html += `
+          <div class="game-card ${g.completed ? 'completed' : 'incomplete'}" onclick="openModal(${g.id})">
+            <div class="card-top">
+              <div class="game-title">${g.game}</div>
+              <span class="status-badge ${statusClass}">${statusLabel}</span>
+            </div>
+            <div class="card-meta">
+              ${g.platform ? `<span class="meta-tag platform">${g.platform}</span>` : ''}
+              ${g.conclusion ? `<span class="meta-tag">${g.conclusion}</span>` : ''}
+            </div>
+            ${g.realTime || g.start ? `
+            <div class="card-detail">
+              <div class="card-time">${g.realTime ? `<span>${g.realTime}</span>h` : ''}</div>
+              <div class="card-conclusion">${g.start ? `Started ${g.start}` : ''}</div>
+            </div>` : ''}
+            ${g.notes ? `<div style="margin-top:8px;font-size:11px;color:var(--text-dim);line-height:1.4;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;">${g.notes}</div>` : ''}
+          </div>`;
+      });
+      html += '</div>';
+    });
+  }
+
+  main.innerHTML = html;
+}
+
+function renderWishlist() {
+  const main = document.getElementById('mainContent');
+  let games = [...wishlistGames];
+
+  if (currentSearch) {
+    const q = currentSearch.toLowerCase();
+    games = games.filter(g => g.game.toLowerCase().includes(q));
+  }
+
+  if (!games.length) {
+    main.innerHTML = '<div class="empty">// NO GAMES FOUND</div>';
+    return;
+  }
+
+  const byYear = {};
+  games.forEach(g => {
+    if (!byYear[g.year]) byYear[g.year] = [];
+    byYear[g.year].push(g);
+  });
+
+  const sortedYears = Object.keys(byYear).sort((a,b) => b - a);
+  let html = '';
+
+  sortedYears.forEach(year => {
+    html += `<div class="section-header">${year}</div>`;
+    html += '<div class="games-grid">';
+    byYear[year].forEach(g => {
+      html += `
+        <div class="backlog-card" onclick="openWishlistModal(${g.id})">
+          <div class="backlog-year">${year}</div>
+          <div class="backlog-title">${g.game}</div>
+          <div class="backlog-meta">
+            ${g.platform ? `<span class="meta-tag platform">${g.platform}</span>` : ''}
+            ${g.releaseDate ? `<span class="release-date">${g.releaseDate}</span>` : ''}
+            <span class="access-badge ${g.access ? 'have' : 'need'}">${g.access ? 'HAVE ACCESS' : 'NEED ACCESS'}</span>
+          </div>
+          ${g.publisher ? `<div style="margin-top:8px;font-size:10px;color:var(--text-dim);font-family:'Space Mono',monospace;">${g.publisher}</div>` : ''}
+        </div>`;
+    });
+    html += '</div>';
+  });
+
+  main.innerHTML = html;
+}
+
+function render() {
+  if (currentTab === 'played') renderPlayed();
+  else renderWishlist();
+  renderStats();
+}
+
+// ── MODAL ─────────────────────────────────────────────────────────────────────
+function openModal(id) {
+  editingId = id;
+  const g = playedGames.find(x => x.id === id);
+  if (!g) return;
+
+  document.getElementById('modalTitle').textContent = g.game;
+  document.getElementById('f-title').value = g.game;
+  document.getElementById('f-platform').value = g.platform || '';
+  document.getElementById('f-year').value = g.year || '';
+  document.getElementById('f-completed').value = g.completed ? 'true' : 'false';
+  document.getElementById('f-conclusion').value = g.conclusion || '';
+  document.getElementById('f-start').value = g.start || '';
+  document.getElementById('f-mainstory').value = g.mainStory || '';
+  document.getElementById('f-end').value = g.end || '';
+  document.getElementById('f-realtime').value = g.realTime || '';
+  document.getElementById('f-savetime').value = g.saveTime || '';
+  document.getElementById('f-notes').value = g.notes || '';
+  document.getElementById('deleteBtn').style.display = 'inline-block';
+  document.getElementById('modalOverlay').classList.add('open');
+}
+
+function openWishlistModal(id) {
+  const g = wishlistGames.find(x => x.id === id);
+  if (!g) return;
+  // Simple view for now - could be expanded
+  alert(`${g.game}\nPlatform: ${g.platform || 'TBD'}\nRelease: ${g.releaseDate || 'TBD'}\nPublisher: ${g.publisher || 'Unknown'}\nAccess: ${g.access ? 'Yes' : 'No'}`);
+}
+
+function openAddModal() {
+  editingId = null;
+  document.getElementById('modalTitle').textContent = 'Add Game';
+  ['f-title','f-platform','f-conclusion','f-start','f-mainstory','f-end','f-realtime','f-savetime','f-notes'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el.tagName === 'SELECT') el.value = '';
+    else el.value = '';
+  });
+  document.getElementById('f-year').value = '2026';
+  document.getElementById('f-completed').value = 'false';
+  document.getElementById('deleteBtn').style.display = 'none';
+  document.getElementById('modalOverlay').classList.add('open');
+}
+
+function closeModal() {
+  document.getElementById('modalOverlay').classList.remove('open');
+  editingId = null;
+}
+
+function saveGame() {
+  const data = {
+    game: document.getElementById('f-title').value.trim(),
+    platform: document.getElementById('f-platform').value,
+    year: document.getElementById('f-year').value.trim(),
+    completed: document.getElementById('f-completed').value === 'true',
+    conclusion: document.getElementById('f-conclusion').value.trim(),
+    start: document.getElementById('f-start').value.trim(),
+    mainStory: document.getElementById('f-mainstory').value.trim(),
+    end: document.getElementById('f-end').value.trim(),
+    realTime: document.getElementById('f-realtime').value.trim(),
+    saveTime: document.getElementById('f-savetime').value.trim(),
+    notes: document.getElementById('f-notes').value.trim(),
+  };
+
+  if (!data.game) { alert('Please enter a game title.'); return; }
+
+  if (editingId) {
+    const idx = playedGames.findIndex(g => g.id === editingId);
+    if (idx !== -1) playedGames[idx] = { ...playedGames[idx], ...data };
+  } else {
+    playedGames.unshift({ id: nextId++, ...data });
+  }
+
+  closeModal();
+  render();
+  populateFilters();
+}
+
+function deleteGame() {
+  if (!editingId) return;
+  if (!confirm('Delete this game?')) return;
+  playedGames = playedGames.filter(g => g.id !== editingId);
+  closeModal();
+  render();
+  populateFilters();
+}
+
+// ── FILTERS ───────────────────────────────────────────────────────────────────
+function populateFilters() {
+  const ySel = document.getElementById('yearSelect');
+  const pSel = document.getElementById('platformSelect');
+  const curY = ySel.value;
+  const curP = pSel.value;
+
+  ySel.innerHTML = '<option value="">ALL YEARS</option>';
+  years().forEach(y => { ySel.innerHTML += `<option value="${y}" ${y===curY?'selected':''}>${y}</option>`; });
+
+  pSel.innerHTML = '<option value="">ALL PLATFORMS</option>';
+  platforms().forEach(p => { pSel.innerHTML += `<option value="${p}" ${p===curP?'selected':''}>${p}</option>`; });
+}
+
+// ── EVENTS ────────────────────────────────────────────────────────────────────
+document.querySelectorAll('.tab').forEach(t => {
+  t.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+    t.classList.add('active');
+    currentTab = t.dataset.tab;
+    render();
+  });
+});
+
+document.querySelectorAll('.filter-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentFilter = btn.dataset.filter;
+    render();
+  });
+});
+
+document.getElementById('searchInput').addEventListener('input', e => {
+  currentSearch = e.target.value;
+  render();
+});
+
+document.getElementById('yearSelect').addEventListener('change', e => {
+  currentYear = e.target.value;
+  render();
+});
+
+document.getElementById('platformSelect').addEventListener('change', e => {
+  currentPlatform = e.target.value;
+  render();
+});
+
+document.getElementById('gridBtn').addEventListener('click', () => {
+  currentView = 'grid';
+  document.getElementById('gridBtn').classList.add('active');
+  document.getElementById('listBtn').classList.remove('active');
+  render();
+});
+
+document.getElementById('listBtn').addEventListener('click', () => {
+  currentView = 'list';
+  document.getElementById('listBtn').classList.add('active');
+  document.getElementById('gridBtn').classList.remove('active');
+  render();
+});
+
+document.getElementById('addBtn').addEventListener('click', openAddModal);
+document.getElementById('modalClose').addEventListener('click', closeModal);
+document.getElementById('cancelBtn').addEventListener('click', closeModal);
+document.getElementById('saveBtn').addEventListener('click', saveGame);
+document.getElementById('deleteBtn').addEventListener('click', deleteGame);
+document.getElementById('modalOverlay').addEventListener('click', e => {
+  if (e.target === document.getElementById('modalOverlay')) closeModal();
+});
+
+// ── INIT ──────────────────────────────────────────────────────────────────────
+populateFilters();
+render();
+</script>
+</body>
+</html>
